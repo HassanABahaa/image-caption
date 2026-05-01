@@ -1,51 +1,124 @@
-# Image Captioner Backend
+# Image Captioner Backend - Technical Documentation
 
-This is the backend for the "Image Captioner" project. It is built with **Node.js** and **Express** using a modular architecture.
+Welcome to the **Image Captioner Backend**. This repository contains the core logic for the image analysis system, providing a robust Node.js/Express interface that bridges the frontend application with an AI-powered image captioning microservice.
 
-## Features
-- **Bilingual Captions:** Automatically generates both English and Arabic captions for uploaded images.
-- **AI Integration:** Seamlessly connects with a FastAPI-based AI service (BLIP for captioning + MarianMT for translation).
-- **Image Upload:** Securely handles image uploads locally using `Multer`.
-- **Database Persistence:** Stores image URLs and their bilingual captions in **MongoDB**.
-- **History API:** Provides endpoints to retrieve historical analysis for the frontend.
+---
 
-## Tech Stack
-- **Node.js & Express** (Modern ES Modules)
-- **MongoDB & Mongoose**
-- **FastAPI** (AI Service)
-- **Multer** (File Handling)
-- **Axios** (Service Communication)
+## 🏗 Architecture Overview
 
-## Project Structure
-- `DB/`: Database connection and bilingual caption models.
-- `src/modules/`: Main business logic (Caption generation and history).
-- `src/middleware/`: Middleware for file uploads and processing.
-- `index.js`: Main entry point.
+The system follows a **Modular Monolith** pattern, designed for easy scalability and maintenance.
 
-## How to Run Locally
+- **Primary Stack:** Node.js (ES Modules), Express.js.
+- **Database:** MongoDB (Mongoose) for persistent storage of image metadata and captions.
+- **AI Integration:** Acts as a proxy/orchestrator for a FastAPI-based AI service.
+- **File Storage:** Local disk storage via `Multer` (can be swapped for S3/Cloudinary in production).
 
-### 1. Start the AI Service
-Ensure the AI folder is running via Docker:
-```bash
-cd ../AI
-docker-compose up
+---
+
+## 📁 Project Structure
+
+```text
+backend/
+├── DB/                     # Database Configuration & Models
+│   ├── connection.js       # MongoDB connection logic
+│   └── models/             # Mongoose schemas (Caption history)
+├── src/
+│   ├── modules/            # Business Logic
+│   │   └── caption/        # Caption generation & history management
+│   │       ├── caption.controller.js
+│   │       └── caption.router.js
+│   └── middleware/         # Custom Middlewares (Validation, Uploads)
+├── uploads/                # Local storage for analyzed images
+├── index.js                # Entry point & App initialization
+└── .env                    # Environment configuration
 ```
 
-### 2. Configure Backend
-Ensure `.env` contains:
-```env
-PORT=4000
-MONGO_URI=your_mongodb_uri
-AI_API_URL=http://localhost:8000/process-image/
+---
+
+## 🤖 AI Service Integration
+
+The backend is configured to communicate with an external AI microservice (typically running on Python/FastAPI).
+
+### AI Request Flow:
+1.  Backend receives an image file via `multipart/form-data`.
+2.  Image is saved locally to the `uploads/` directory.
+3.  Backend creates a `Readable Stream` of the file and forwards it to the `AI_API_URL`.
+4.  The AI service processes the image and returns bilingual captions.
+
+### Expected AI Response Schema:
+```json
+{
+  "english_caption": "A brown dog sitting on grass",
+  "arabic_caption": "كلب بني يجلس على العشب"
+}
 ```
 
-### 3. Start Backend
-```bash
-cd backend
-npm install
-npm run dev
-```
+---
 
-## API Endpoints
-- `POST /api/caption`: Receives an image, forwards it to the AI service, saves result, and returns bilingual captions.
-- `GET /api/caption/history`: Returns a list of all previously analyzed images with their captions and timestamps.
+## 🚀 API Endpoints
+
+### 1. Generate Caption
+- **URL:** `/api/caption`
+- **Method:** `POST`
+- **Content-Type:** `multipart/form-data`
+- **Payload:**
+  - `image`: The image file (File)
+- **Success Response (200):**
+  ```json
+  {
+    "caption": "English Caption | Arabic Caption"
+  }
+  ```
+
+### 2. Get Analysis History
+- **URL:** `/api/caption/history`
+- **Method:** `GET`
+- **Success Response (200):**
+  ```json
+  {
+    "history": [
+      {
+        "id": "60d...",
+        "image": "http://localhost:4000/uploads/image.jpg",
+        "caption": "English | Arabic",
+        "date": "May 1, 6:30 PM"
+      }
+    ]
+  }
+  ```
+
+---
+
+## ⚙️ Configuration (.env)
+
+| Variable | Description | Default |
+| :--- | :--- | :--- |
+| `PORT` | Port the backend server runs on | `4000` |
+| `MONGO_URI` | MongoDB Connection String | Required |
+| `AI_API_URL` | Endpoint for the AI service | Required |
+| `AI_API_KEY` | (Optional) API Key for the AI service | - |
+
+---
+
+## 🛠 Setup & Development
+
+1.  **Install Dependencies:**
+    ```bash
+    npm install
+    ```
+2.  **Environment Setup:** Create a `.env` file based on `.env.example`.
+3.  **Run Development Server:**
+    ```bash
+    npm run dev
+    ```
+4.  **Production Mode:**
+    ```bash
+    npm start
+    ```
+
+---
+
+## 💡 AI/Backend Team Notes
+- **Extensibility:** The `caption.controller.js` is designed to be AI-agnostic. You can easily swap the `AI_API_URL` to point to any service that follows the request/response pattern.
+- **Database Schema:** The `caption.model.js` stores both captions separately. This allows for future features like language-specific searches or filters.
+- **Error Handling:** The system includes a fallback mock response if `AI_API_URL` is not defined, facilitating frontend development even when the AI service is offline.
